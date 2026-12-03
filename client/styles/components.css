@@ -1,0 +1,190 @@
+/* ECLIPSE PROTOCOL — shared components. Link after tokens.css. (UI owner)
+   Pixel-corner glass panels, cards, buttons, chips, switches, steppers, tooltip, pixel icons. */
+
+.ep-ui, .ep-ui * , .ep-ui *::before, .ep-ui *::after { box-sizing: border-box; }
+.ep-ui {
+  font-family: var(--f-display); font-size: var(--t-body); line-height: 1.35; color: var(--ink);
+  -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  user-select: none; -webkit-user-select: none;
+}
+.ep-ui button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; text-align: left; }
+.ep-ui button:disabled { cursor: not-allowed; }
+.ep-ui h1, .ep-ui h2, .ep-ui h3, .ep-ui p { margin: 0; font-weight: inherit; }
+.ep-ui :focus { outline: none; }
+.ep-num { font-family: var(--f-mono); font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+
+/* ------------------------------------------------------------------ pixel corners
+   .px2 = two-step corner (panels), .px1 = one-step corner (cards, buttons, chips).
+   The shape is a clip-path; the 1px border is ::before clipped to a ring of the same shape, so it
+   follows every step. Focus is shown by thickening + brightening that ring (outlines get clipped). */
+.px1, .px2 { position: relative; --line-c: var(--line); }
+.px1 {
+  --s: var(--px); --S: calc(100% - var(--s));
+  clip-path: polygon(0 var(--s), var(--s) var(--s), var(--s) 0, var(--S) 0, var(--S) var(--s), 100% var(--s),
+    100% var(--S), var(--S) var(--S), var(--S) 100%, var(--s) 100%, var(--s) var(--S), 0 var(--S));
+}
+.px1::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--line-c); z-index: 2;
+  --t: var(--bw); --st: calc(var(--s) + var(--t)); --St: calc(100% - var(--s) - var(--t)); --Tt: calc(100% - var(--t));
+  clip-path: polygon(evenodd,
+    0 var(--s), var(--s) var(--s), var(--s) 0, var(--S) 0, var(--S) var(--s), 100% var(--s),
+    100% var(--S), var(--S) var(--S), var(--S) 100%, var(--s) 100%, var(--s) var(--S), 0 var(--S), 0 var(--s),
+    var(--t) var(--st), var(--t) var(--St), var(--st) var(--St), var(--st) var(--Tt), var(--St) var(--Tt), var(--St) var(--St),
+    var(--Tt) var(--St), var(--Tt) var(--st), var(--St) var(--st), var(--St) var(--t), var(--st) var(--t), var(--st) var(--st), var(--t) var(--st));
+  transition: background-color var(--d-fast) ease;
+}
+.px2 {
+  --a: var(--px); --b: calc(var(--px) * 2); --A: calc(100% - var(--a)); --B: calc(100% - var(--b));
+  clip-path: polygon(
+    0 var(--b), var(--a) var(--b), var(--a) var(--a), var(--b) var(--a), var(--b) 0,
+    var(--B) 0, var(--B) var(--a), var(--A) var(--a), var(--A) var(--b), 100% var(--b),
+    100% var(--B), var(--A) var(--B), var(--A) var(--A), var(--B) var(--A), var(--B) 100%,
+    var(--b) 100%, var(--b) var(--A), var(--a) var(--A), var(--a) var(--B), 0 var(--B));
+}
+.px2::before {
+  content: ''; position: absolute; inset: 0; pointer-events: none; background: var(--line-c); z-index: 2;
+  --t: var(--bw);
+  --at: calc(var(--a) + var(--t)); --bt: calc(var(--b) + var(--t));
+  --At: calc(100% - var(--a) - var(--t)); --Bt: calc(100% - var(--b) - var(--t)); --Tt: calc(100% - var(--t));
+  clip-path: polygon(evenodd,
+    0 var(--b), var(--a) var(--b), var(--a) var(--a), var(--b) var(--a), var(--b) 0,
+    var(--B) 0, var(--B) var(--a), var(--A) var(--a), var(--A) var(--b), 100% var(--b),
+    100% var(--B), var(--A) var(--B), var(--A) var(--A), var(--B) var(--A), var(--B) 100%,
+    var(--b) 100%, var(--b) var(--A), var(--a) var(--A), var(--a) var(--B), 0 var(--B), 0 var(--b),
+    var(--t) var(--bt), var(--t) var(--Bt), var(--at) var(--Bt), var(--at) var(--At), var(--bt) var(--At), var(--bt) var(--Tt),
+    var(--Bt) var(--Tt), var(--Bt) var(--At), var(--At) var(--At), var(--At) var(--Bt), var(--Tt) var(--Bt),
+    var(--Tt) var(--bt), var(--At) var(--bt), var(--At) var(--at), var(--Bt) var(--at), var(--Bt) var(--t),
+    var(--bt) var(--t), var(--bt) var(--at), var(--at) var(--at), var(--at) var(--bt), var(--t) var(--bt));
+}
+
+/* ------------------------------------------------------------------ glass panel */
+.ep-panel {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0) 5rem),
+    linear-gradient(180deg, rgba(17, 21, 36, 0.80), rgba(7, 9, 16, 0.86));
+  -webkit-backdrop-filter: blur(14px) saturate(1.25); backdrop-filter: blur(14px) saturate(1.25);
+}
+.ep-panel[data-side] {
+  --line-c: color-mix(in srgb, var(--side) 46%, rgba(255, 255, 255, 0.10));
+  background:
+    linear-gradient(180deg, var(--side-wash-hi), rgba(0, 0, 0, 0) 7rem),
+    linear-gradient(180deg, rgba(17, 21, 36, 0.80), rgba(7, 9, 16, 0.86));
+}
+/* faint voxel grid on panels so glass reads as "built", not as a web card */
+.ep-panel::after {
+  content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 0; opacity: 0.5;
+  background-image: linear-gradient(rgba(255, 255, 255, 0.022) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.022) 1px, transparent 1px);
+  background-size: 0.5rem 0.5rem;
+}
+.ep-panel > * { position: relative; z-index: 1; }
+
+/* ------------------------------------------------------------------ section label */
+.ep-label {
+  display: flex; align-items: center; gap: var(--s2);
+  font-size: var(--t-tiny); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3);
+}
+.ep-label::after { content: ''; flex: 1; height: 1px; background: linear-gradient(90deg, var(--line-soft), transparent); }
+.ep-label .ep-label-val { color: var(--ink-2); letter-spacing: 0.06em; }
+.ep-label.is-plain::after { display: none; }
+
+/* ------------------------------------------------------------------ pickable card (radio / toggle) */
+.ep-card {
+  display: block; background: var(--tile); --line-c: var(--line-soft);
+  transition: background-color var(--d-fast) ease, transform var(--d-press) var(--ease-out), opacity var(--d-fast) ease;
+}
+.ep-card:active:not(:disabled) { transform: scale(0.975); }
+.ep-card.is-on, .ep-card[aria-checked='true'], .ep-card[aria-pressed='true'] {
+  --line-c: var(--accent, var(--side, var(--ink)));
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent, var(--side, #fff)) 20%, transparent), color-mix(in srgb, var(--accent, var(--side, #fff)) 7%, transparent));
+}
+.ep-card:disabled { opacity: 0.42; }
+.ep-card:focus-visible, .ep-btn:focus-visible, .ep-chip:focus-visible, .ep-seg > button:focus-visible { --line-c: #fff; --bw: 2px; }
+@media (hover: hover) and (pointer: fine) {
+  .ep-card:hover:not(:disabled):not(.is-on):not([aria-checked='true']):not([aria-pressed='true']) { background: var(--tile-hi); --line-c: var(--line); }
+}
+
+/* ------------------------------------------------------------------ buttons */
+.ep-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--s2);
+  height: 2rem; padding: 0 var(--s3); font-size: var(--t-small); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase;
+  background: var(--tile); color: var(--ink-2); --line-c: var(--line);
+  transition: background-color var(--d-fast) ease, color var(--d-fast) ease, transform var(--d-press) var(--ease-out);
+}
+.ep-btn:active:not(:disabled) { transform: scale(0.97); }
+.ep-btn:disabled { opacity: 0.4; }
+.ep-btn.is-on, .ep-btn[aria-pressed='true'], .ep-btn[aria-checked='true'] { background: rgba(255, 255, 255, 0.92); color: #0a0c14; --line-c: #fff; }
+.ep-btn.is-danger { color: var(--bad); --line-c: color-mix(in srgb, var(--bad) 55%, transparent); }
+.ep-btn.is-danger.is-armed { background: var(--bad); color: #1a0508; --line-c: var(--bad); }
+@media (hover: hover) and (pointer: fine) {
+  .ep-btn:hover:not(:disabled):not(.is-on):not([aria-pressed='true']):not([aria-checked='true']):not(.is-armed) { background: var(--tile-hi); color: var(--ink); }
+}
+
+/* segmented control: buttons share one pixel frame */
+.ep-seg { display: flex; gap: 2px; padding: 2px; background: rgba(0, 0, 0, 0.35); --line-c: var(--line-soft); }
+.ep-seg > button {
+  position: relative; flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.4rem; min-width: 0;
+  height: 1.75rem; padding: 0 var(--s2); font-size: var(--t-small); font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  transition: background-color var(--d-fast) ease, color var(--d-fast) ease, transform var(--d-press) var(--ease-out);
+}
+.ep-seg > button:active:not(:disabled) { transform: scale(0.96); }
+.ep-seg > button[aria-checked='true'] { background: var(--accent, var(--side, #fff)); color: #0a0c14; }
+.ep-seg > button:focus-visible { box-shadow: inset 0 0 0 2px #fff; }
+.ep-seg > button:disabled { opacity: 0.4; }
+@media (hover: hover) and (pointer: fine) { .ep-seg > button:hover:not(:disabled):not([aria-checked='true']) { color: var(--ink); background: var(--tile-hi); } }
+
+/* chip: small toggle or static tag */
+.ep-chip {
+  display: inline-flex; align-items: center; gap: 0.4rem; height: 1.625rem; padding: 0 0.55rem 0 0.45rem;
+  font-size: var(--t-tiny); font-weight: 600; letter-spacing: 0.05em; color: var(--ink-2); background: var(--tile); --line-c: var(--line-soft); white-space: nowrap;
+}
+button.ep-chip { transition: background-color var(--d-fast) ease, color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+button.ep-chip:active:not(:disabled) { transform: scale(0.96); }
+
+/* pixel switch (inside toggle buttons) */
+.ep-switch { position: relative; flex: none; width: 1.5rem; height: 0.75rem; background: rgba(0, 0, 0, 0.5); box-shadow: inset 0 0 0 1px var(--line); }
+.ep-switch::after { content: ''; position: absolute; left: 2px; top: 2px; bottom: 2px; width: calc(50% - 2px); background: var(--ink-3);
+  transition: transform var(--d-fast) var(--ease-out), background-color var(--d-fast) ease; }
+[aria-pressed='true'] > .ep-switch, [aria-pressed='true'] .ep-switch { box-shadow: inset 0 0 0 1px var(--accent, var(--good)); }
+[aria-pressed='true'] > .ep-switch::after, [aria-pressed='true'] .ep-switch::after { transform: translateX(100%); background: var(--accent, var(--good)); }
+
+/* stepper  [-] 60s [+] */
+.ep-step { display: inline-flex; align-items: stretch; height: 1.75rem; background: rgba(0, 0, 0, 0.35); --line-c: var(--line-soft); }
+.ep-step > button { width: 1.5rem; display: grid; place-items: center; font-family: var(--f-mono); font-size: var(--t-lead); color: var(--ink-2);
+  transition: background-color var(--d-fast) ease, transform var(--d-press) var(--ease-out); }
+.ep-step > button:active:not(:disabled) { transform: scale(0.9); }
+.ep-step > button:disabled { opacity: 0.3; }
+.ep-step > button:focus-visible { box-shadow: inset 0 0 0 2px #fff; }
+.ep-step > output { min-width: 2.75rem; display: grid; place-items: center; padding: 0 0.25rem; font-family: var(--f-mono); font-weight: 700; font-size: var(--t-body); color: var(--ink); }
+@media (hover: hover) and (pointer: fine) { .ep-step > button:hover:not(:disabled) { background: var(--tile-hi); color: #fff; } }
+
+/* ------------------------------------------------------------------ pixel icons (inline svg from icons.js) */
+.ep-ico { display: block; flex: none; width: 0.75rem; height: 0.75rem; shape-rendering: crispEdges; overflow: visible; }
+.ep-ico.s16 { width: 1rem; height: 1rem; }
+.ep-ico.s18 { width: 1.125rem; height: 1.125rem; }
+.ep-ico.s24 { width: 1.5rem; height: 1.5rem; }
+.ep-ico.s32 { width: 2rem; height: 2rem; }
+.ep-ico.s40 { width: 2.5rem; height: 2.5rem; }
+.ep-ico.s48 { width: 3rem; height: 3rem; }
+
+/* ------------------------------------------------------------------ tooltip (one per UI root, positioned by JS) */
+.ep-tip {
+  position: fixed; z-index: var(--z-tip); left: 0; top: 0; max-width: 17rem; padding: 0.5rem 0.65rem; pointer-events: none;
+  background: rgba(8, 10, 18, 0.96); --line-c: var(--line-hi);
+  font-family: var(--f-display); font-size: var(--t-small); line-height: 1.4; color: var(--ink-2);
+  opacity: 0; transform: translateY(4px) scale(0.98); transition: opacity 125ms ease-out, transform 125ms var(--ease-out);
+}
+.ep-tip.is-open { opacity: 1; transform: none; }
+.ep-tip.is-instant { transition-duration: 0ms; }
+.ep-tip b { display: block; margin-bottom: 0.15rem; color: var(--ink); font-weight: 600; font-size: var(--t-body); letter-spacing: 0.03em; }
+.ep-tip i { display: block; margin-top: 0.3rem; font-style: normal; color: var(--ink-3); font-size: var(--t-tiny); }
+
+/* ------------------------------------------------------------------ spinner: 4 pixels chasing */
+.ep-spin { position: relative; flex: none; width: 0.75rem; height: 0.75rem; animation: ep-spin 0.7s steps(4) infinite; }
+.ep-spin::before { content: ''; position: absolute; left: 0; top: 0; width: 42%; height: 42%; background: currentColor;
+  box-shadow: 0.4375rem 0 0 0 color-mix(in srgb, currentColor 55%, transparent), 0.4375rem 0.4375rem 0 0 color-mix(in srgb, currentColor 30%, transparent), 0 0.4375rem 0 0 color-mix(in srgb, currentColor 12%, transparent); }
+@keyframes ep-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .ep-ui *, .ep-ui *::before, .ep-ui *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  .ep-spin { animation: none; }
+}

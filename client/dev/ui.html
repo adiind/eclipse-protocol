@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eclipse Protocol — UI harness</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/setup.css">
+<link rel="stylesheet" href="/styles/hud.css">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #05060b; }
+  #stand-in { position: fixed; inset: 0; background: radial-gradient(ellipse at 50% 60%, #6b4a63 0%, #2a2140 45%, #0b0d1c 100%); }
+  #stand-in::after { content: '3D CANVAS STAND-IN'; position: absolute; left: 50%; top: 52%; transform: translate(-50%, -50%); color: rgba(255,255,255,.14); font: 700 2rem 'Chakra Petch', sans-serif; letter-spacing: .3em; }
+  #ui { position: fixed; inset: 0; }
+</style>
+</head>
+<body>
+<div id="stand-in"></div>
+<div id="ui"></div>
+<script type="module">
+import { SIDES, DEFAULT_CONFIG, MODELS, CLASSES, CLASS_ORDER, ARMORS, cellName } from '/shared/data.js';
+import { mountSetup } from '/src/ui/setup.js';
+import { mountHud } from '/src/ui/hud.js';
+
+const q = new URLSearchParams(location.search);
+const screen = q.get('screen') || 'setup';
+const root = document.getElementById('ui');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const hasKey = q.get('key') !== '0';
+const meta = { hasKey, models: MODELS.map((m) => ({ ...m, available: m.kind === 'bot' || hasKey })), defaults: DEFAULT_CONFIG, tools: [] };
+
+const nUnits = Math.min(4, Math.max(1, Number(q.get('units')) || 3));
+const mkUnits = () => ['sol', 'umb'].flatMap((side, si) => CLASS_ORDER.slice(0, nUnits).map((cls, i) => {
+  const c = CLASSES[cls]; return { id: `${SIDES[side].prefix}${c.slot}`, side, cls, name: c.callsign[side], x: si ? 12 : 2, y: 3 + i * 2, cell: cellName(si ? 12 : 2, 3 + i * 2),
+    hp: c.hp, maxHp: c.hp, shield: side === 'umb' ? 28 : 0, maxShield: side === 'umb' ? 28 : 0, alive: true, cooldown: 0, buffs: { guard: false, bulwark: false, overcharge: 0 }, onHigh: false, seenByEnemy: false };
+}));
+const mkState = (units, round = 1) => ({ round, maxRounds: 20, priority: round % 2 ? 'sol' : 'umb', over: false, winner: null, winReason: null, units,
+  objects: [], hazard: { cells: [{ x: 3, y: 3 }], firesThisRound: round % 3 === 0, firesIn: (3 - (round % 3)) % 3 }, ring: { inset: 0, nextShrinkRound: 10 },
+  score: { sol: { dominion: 0, damage: 0, kills: 0, healing: 0 }, umb: { dominion: 0, damage: 0, kills: 0, healing: 0 } }, dominionToWin: 5 });
+
+async function hudScreen() {
+  const hud = window.hud = mountHud(root, { onSpeed: (v) => console.log('speed', v), onCamera: (v) => console.log('camera', v), onMute: (v) => console.log('mute', v), onStop: () => console.log('stop') });
+  const cfg = { ...DEFAULT_CONFIG, maxRounds: 20, clock: 'sync' };
+  const units = mkUnits();
+  const state = mkState(units, 1);
+  hud.start({ matchId: 'm1', config: cfg, state,
+    commanders: { sol: { model: 'claude-fable-5-2', label: 'Fable 5.2', kind: 'api', effort: 'high', armor: 'bastion' }, umb: { model: 'claude-haiku-5-5', label: 'Haiku 5.5', kind: 'api', effort: 'low', armor: 'aegis' } } });
+  hud.setRound({ round: 1, maxRounds: 20, priority: 'sol', phase: 'thinking', deadlineMs: 60000, clock: 'sync' });
+  hud.banner('Round 1', { kind: 'info', ms: 1200 });
+  hud.think({ side: 'sol', round: 1, phase: 'start', model: 'claude-fable-5-2' });
+  hud.think({ side: 'umb', round: 1, phase: 'start' });
+  const thoughts = ['Their Marksman sits on the ridge at M4. If I rush the relic with Dawn, Nadir has a clean shot at range 6, so Halo should stay behind and cover. ', 'Priority is mine this round, so I move first and take the shrine at the same time. Flare can blink onto Shade and finish it if the Vanguard shoves first. '];
+  for (const t of thoughts) { for (const w of t.match(/.{1,18}/g)) { hud.think({ side: 'sol', round: 1, phase: 'thought', text: w }); await sleep(35); } }
+  hud.think({ side: 'umb', round: 1, phase: 'thought', text: 'Hold the line. Guard the vanguard, poke with rail shots at whoever steps into range 6.' });
+  const orders = [['move', 'S1 Dawn: move to H8'], ['attack', 'S2 Zenith: attack U2 from E6'], ['ability', 'S3 Flare: blink strike U3']];
+  for (const [tool, summary] of orders) { hud.think({ side: 'sol', round: 1, phase: 'order', tool, summary, order: { unit: 'S1' } }); await sleep(250); }
+  hud.think({ side: 'sol', round: 1, phase: 'order', tool: 'interact', summary: 'S4 Halo: interact shrine9 (too far)', order: null });
+  hud.think({ side: 'sol', round: 1, phase: 'order', tool: 'taunt', summary: 'taunt: "Light holds the line."', order: null });
+  hud.say('sol', 'Light holds the line. Come closer, little shadow.');
+  hud.think({ side: 'sol', round: 1, phase: 'done', ms: 3200, usage: {}, cost: 0.108, totals: { calls: 1, ms: 3200, input: 6200, output: 940, cost: 0.108 }, stopReason: 'tool_use', orders: 3, missing: [] });
+  await sleep(500);
+  hud.think({ side: 'umb', round: 1, phase: 'order', tool: 'guard', summary: 'U1 Dusk: guard', order: { unit: 'U1' } });
+  hud.think({ side: 'umb', round: 1, phase: 'error', message: 'Rate limited by the API (429): no new orders this round.', kind: 'api' });
+  hud.say('umb', 'Every shadow is a door.');
+  hud.log('Round 1: Solari moves first.', 'info');
+  await sleep(700);
+  hud.setRound({ round: 1, maxRounds: 20, priority: 'sol', phase: 'resolving', clock: 'sync' });
+  hud.log('Dawn walks to H8.', 'info');
+  hud.log('Zenith hits Nadir for 24 (shield absorbed 24).', 'hit');
+  hud.focusUnit('S2');
+  const u2 = JSON.parse(JSON.stringify(units));
+  const nadir = u2.find((u) => u.id === 'U2'); if (nadir) { nadir.hp = 61; nadir.shield = 0; nadir.cooldown = 2; }
+  const dawn = u2.find((u) => u.id === 'S1'); dawn.buffs.guard = true; dawn.hp = 118;
+  const flare = u2.find((u) => u.id === 'S3'); if (flare) flare.buffs.overcharge = 2;
+  const st2 = mkState(u2, 2); st2.score.sol.dominion = 2; st2.score.umb.dominion = 1;
+  hud.setState(st2);
+  hud.log('Flare Blink-strikes Shade for 42.', 'hit'); hud.log('Shade is destroyed.', 'kill');
+  const shade = u2.find((u) => u.id === 'U3'); if (shade) { shade.hp = 0; shade.alive = false; }
+  hud.setState(mkState(u2, 2));
+  hud.log('Halo mends Dawn for 38.', 'heal'); hud.log('Solari scores Dominion (2).', 'score'); hud.log('Heads up: Flame Grates fire at the end of round 3.', 'warn');
+  hud.banner('First blood', { kind: 'kill', ms: 1600 });
+  await sleep(400);
+  hud.setRound({ round: 2, maxRounds: 20, priority: 'umb', phase: 'thinking', deadlineMs: 60000, clock: 'sync' });
+  hud.think({ side: 'umb', round: 2, phase: 'start' }); hud.think({ side: 'sol', round: 2, phase: 'start' });
+  hud.think({ side: 'sol', round: 2, phase: 'text', text: 'Pressing the advantage: pull Flare back and keep the relic.' });
+}
+
+function resultsData() {
+  const s = (model, label, k) => ({ model, label, calls: 18, avgMs: 4200 * k, tokensIn: 112000, tokensOut: 21000 * k, cost: 1.84 * k, ordersIssued: 52, ordersRejected: k > 1 ? 1 : 4, damage: 840 * k, kills: 3, healing: 190, dominion: 5, timeouts: 0 });
+  return { winner: 'sol', reason: 'Solari reached 5 Dominion on round 14.', state: mkState(mkUnits(), 14), stats: { sol: s('claude-fable-5-2', 'Fable 5.2', 1.2), umb: { ...s('claude-haiku-5-5', 'Haiku 5.5', 0.4), kills: 1, dominion: 3 } } };
+}
+
+if (screen === 'setup') {
+  window.setup = mountSetup(root, { meta, config: DEFAULT_CONFIG, fresh: true, keyArt: q.get('art') !== '0',
+    onStart: (c) => { console.log('start', JSON.stringify(c)); window.lastStart = c; }, onPreview: (c) => { window.lastPreview = c; } });
+} else if (screen === 'hud') {
+  hudScreen();
+} else if (screen === 'results') {
+  const hud = window.hud = mountHud(root, {});
+  hud.start({ config: DEFAULT_CONFIG, state: mkState(mkUnits(), 14), commanders: { sol: { model: 'claude-fable-5-2', effort: 'high', armor: 'bastion' }, umb: { model: 'claude-haiku-5-5', effort: 'low', armor: 'aegis' } } });
+  hud.showResults(resultsData(), { onRematch: () => console.log('rematch'), onSwapSides: () => console.log('swap'), onNewSetup: () => console.log('new') });
+}
+</script>
+</body>
+</html>

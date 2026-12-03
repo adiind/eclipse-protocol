@@ -1,0 +1,86 @@
+/* ECLIPSE PROTOCOL — design tokens. Link first. (UI owner)
+   Everything in the UI is sized in rem. The root font-size scales with the window so one layout
+   (reference 1440 x 880) serves 1280x720 up to 2560x1440. */
+
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(/vendor/fonts/chakra-petch/files/chakra-petch-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(/vendor/fonts/chakra-petch/files/chakra-petch-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 600; font-display: swap;
+  src: url(/vendor/fonts/chakra-petch/files/chakra-petch-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(/vendor/fonts/chakra-petch/files/chakra-petch-latin-700-normal.woff2) format('woff2'); }
+@font-face { font-family: 'Chakra Petch'; font-style: italic; font-weight: 400; font-display: swap;
+  src: url(/vendor/fonts/chakra-petch/files/chakra-petch-latin-400-italic.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 400; font-display: swap;
+  src: url(/vendor/fonts/jetbrains-mono/files/jetbrains-mono-latin-400-normal.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 500; font-display: swap;
+  src: url(/vendor/fonts/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2) format('woff2'); }
+@font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap;
+  src: url(/vendor/fonts/jetbrains-mono/files/jetbrains-mono-latin-700-normal.woff2) format('woff2'); }
+
+:root {
+  /* one UI, many screens: 16px at 1440x880, 13px at 1280x720, 26px at 2560x1440 */
+  font-size: clamp(12.5px, min(100vw / 90, 100vh / 55), 30px);
+
+  /* sides — mirrored from SIDES in shared/data.js (ui.js re-applies them at mount) */
+  --sol: #ffb23e; --sol-deep: #c2410c; --sol-light: #fff1c9; --sol-glow: #ff8a1f;
+  --umb: #3ee6ff; --umb-deep: #5b21b6; --umb-light: #d9f9ff; --umb-glow: #8b5cf6;
+
+  /* surfaces */
+  --void: #05060b;
+  --glass: rgba(11, 14, 24, 0.74);
+  --glass-hi: rgba(22, 27, 44, 0.78);
+  --tile: rgba(255, 255, 255, 0.045);
+  --tile-hi: rgba(255, 255, 255, 0.09);
+  --line: rgba(255, 255, 255, 0.16);
+  --line-soft: rgba(255, 255, 255, 0.08);
+  --line-hi: rgba(255, 255, 255, 0.42);
+
+  /* ink */
+  --ink: #eef1f8;
+  --ink-2: #b3bbd0;
+  --ink-3: #7c86a2;
+  --ink-4: #4d566f;
+
+  /* meaning */
+  --good: #6ee7a0;
+  --bad: #ff5d6c;
+  --warn: #ffb020;
+  --info: #9fb4ff;
+  --score: #e3c8ff;
+
+  /* type */
+  --f-display: 'Chakra Petch', 'Avenir Next Condensed', 'Arial Narrow', sans-serif;
+  --f-mono: 'JetBrains Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --t-micro: 0.625rem;   /* 10 */
+  --t-tiny: 0.6875rem;   /* 11 */
+  --t-small: 0.75rem;    /* 12 */
+  --t-body: 0.8125rem;   /* 13 */
+  --t-lead: 0.9375rem;   /* 15 */
+  --t-h3: 1.125rem;      /* 18 */
+  --t-h2: 1.5rem;        /* 24 */
+  --t-h1: 2.25rem;       /* 36 */
+
+  /* space (4px grid) */
+  --s1: 0.25rem; --s2: 0.5rem; --s3: 0.75rem; --s4: 1rem; --s5: 1.25rem; --s6: 1.5rem; --s8: 2rem;
+
+  /* pixel step for stepped corners: whole device pixels only */
+  --px: max(2px, round(nearest, 0.1875rem, 1px));
+  --bw: 1px;
+
+  /* motion */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --d-press: 120ms;
+  --d-fast: 160ms;
+  --d-med: 240ms;
+
+  /* layers (see docs/ui.md) */
+  --z-hud: 10; --z-bubble: 12; --z-banner: 20; --z-results: 30; --z-setup: 40; --z-tip: 60;
+}
+
+[data-side='sol'] { --side: var(--sol); --side-deep: var(--sol-deep); --side-light: var(--sol-light); --side-glow: var(--sol-glow);
+  --side-wash: rgba(255, 178, 62, 0.13); --side-wash-hi: rgba(255, 178, 62, 0.24); }
+[data-side='umb'] { --side: var(--umb); --side-deep: var(--umb-deep); --side-light: var(--umb-light); --side-glow: var(--umb-glow);
+  --side-wash: rgba(62, 230, 255, 0.11); --side-wash-hi: rgba(62, 230, 255, 0.22); }

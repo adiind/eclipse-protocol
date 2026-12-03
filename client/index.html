@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Eclipse Protocol</title>
+<link rel="icon" href="/assets/ui/emblem-sol.jpg">
+<link rel="stylesheet" href="/styles/tokens.css">
+<link rel="stylesheet" href="/styles/components.css">
+<link rel="stylesheet" href="/styles/setup.css">
+<link rel="stylesheet" href="/styles/hud.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #07080f; overflow: hidden; }
+  #stage { position: fixed; inset: 0; width: 100vw; height: 100vh; display: block; }
+  #ui-root { position: fixed; inset: 0; z-index: 10; pointer-events: none; }
+  #ui-root > * { pointer-events: auto; }
+  #boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: #07080f; color: #cbd5e1;
+          font: 600 14px/1.4 ui-monospace, Menlo, monospace; letter-spacing: .12em; text-transform: uppercase; transition: opacity .5s; }
+  #boot.gone { opacity: 0; pointer-events: none; }
+  #boot b { color: #ffb23e; } #boot i { color: #3ee6ff; font-style: normal; }
+  #fatal { position: fixed; left: 16px; bottom: 16px; z-index: 60; max-width: 70ch; padding: 10px 14px; background: #3b0a0a; color: #fecaca;
+           border: 1px solid #ef4444; font: 12px/1.4 ui-monospace, Menlo, monospace; white-space: pre-wrap; display: none; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<canvas id="stage"></canvas>
+<div id="ui-root"></div>
+<div id="boot"><div><b>Eclipse</b> <i>Protocol</i> &nbsp;·&nbsp; loading the arena</div></div>
+<div id="fatal"></div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

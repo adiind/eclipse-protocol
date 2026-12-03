@@ -1,0 +1,35 @@
+{
+  "bottomLine": [
+    {"status": "partly", "title": "The game: Eclipse Protocol", "note": "Design locked, 6 owner agents building now"},
+    {"status": "yes", "title": "Fair-fight rules", "note": "7 promises, all numbers written down"},
+    {"status": "yes", "title": "Images via codex CLI", "note": "Tested: 1 image in ~55 s"},
+    {"status": "no", "title": "Playable link", "note": "Not yet. Comes after the pieces are wired"}
+  ],
+  "progress": {"label": "Build", "pct": 35, "step": "Step 4 of 7: owners are building their sections in parallel"},
+  "kanban": {
+    "title": "Who owns what (each owner is a Fable agent)",
+    "columns": [
+      {"name": "To do", "cards": [
+        {"title": "Director owner", "note": "Wires 3D + HUD + sound + server into one game. Starts when the others land"},
+        {"title": "Real model matches", "note": "Fable / Opus / Sonnet / Haiku actually fighting"}
+      ]},
+      {"name": "Doing", "cards": [
+        {"title": "Engine owner", "note": "Referee: rules, scripted bot, balance of the 4 armors"},
+        {"title": "Commander owner", "note": "Anthropic API calls, the tools the models get, match server"},
+        {"title": "World owner", "note": "4 voxel arenas, props, sky, lighting"},
+        {"title": "Units + FX owner", "note": "Voxel fighters: 2 sides x 4 classes x 4 armors, attacks, effects"},
+        {"title": "UI owner + Audio owner", "note": "Setup screen, match HUD, results; synth sound"}
+      ]},
+      {"name": "Done", "cards": [
+        {"title": "Game design + rules data", "note": "Classes, armors, items, 4 mirrored arenas"},
+        {"title": "Build contract", "note": "One spec all owners code against"},
+        {"title": "Screenshot + image tools", "note": "Owners can look at their own 3D work"}
+      ]},
+      {"name": "Needs Adi", "cards": [
+        {"title": "Approve the voxel look", "note": "I will show arena + fighter pictures as soon as the first ones exist"}
+      ]}
+    ]
+  },
+  "detailsHint": "The tools the AI models get, and what you can change.",
+  "details": "<p class='lbl'>Tools each model gets (every tool is a game mechanic)</p><ul style='font-size:13px;margin:0;padding-left:18px'><li><b>move</b>: walk a unit toward a cell</li><li><b>attack</b>: hit an enemy or an object (canister, barricade, turret)</li><li><b>ability</b>: the class power (Bulwark, Deadeye, Blink Strike, Mend)</li><li><b>interact</b>: use a shrine, power core, turret or rift gate</li><li><b>guard</b>: brace and take a free shot at whoever walks into range</li><li><b>recon</b>: reveal an area (fog of war only)</li><li><b>taunt</b>: one line the other model reads next round</li><li><b>remember</b>: its only memory between rounds</li></ul><p class='lbl' style='margin-top:10px'>What you can change for both</p><ul style='font-size:13px;margin:0;padding-left:18px'><li>Model, thinking effort and armor per side</li><li>Arena (4) and which of 9 objects stay in it</li><li>Squad (1 to 4 classes)</li><li>Clock: Equal Turns (speed does not matter) or Metronome (speed matters)</li><li>Fog of war, memory, taunts, round limit, HP handicap, a coach's note per side</li></ul>"
+}

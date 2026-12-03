@@ -1,0 +1,19 @@
+{
+  "name": "eclipse-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Eclipse Protocol: a 3D arena where Claude models command rival squads through tool calls",
+  "scripts": {
+    "start": "bash -c 'set -a; for f in anthropic gemini; do [ -f ~/.config/secrets/$f.env ] && . ~/.config/secrets/$f.env; done; set +a; exec node server/index.js'",
+    "test": "node --test \"server/*.test.js\" \"server/engine/*.test.js\"",
+    "shot": "node tools/shot.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
+    "@fontsource/chakra-petch": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "puppeteer-core": "^26.0.0",
+    "three": "^0.187.0"
+  }
+}

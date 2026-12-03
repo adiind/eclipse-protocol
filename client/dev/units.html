@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Eclipse Protocol — units + fx showcase</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<script type="importmap">
+{ "imports": { "three": "/vendor/three/build/three.module.js", "three/addons/": "/vendor/three/examples/jsm/" } }
+</script>
+<style>
+  @font-face { font-family: 'Chakra Petch'; src: url('/vendor/fonts/chakra-petch/files/chakra-petch-latin-600-normal.woff2') format('woff2'); font-weight: 600; }
+  html, body { margin: 0; height: 100%; background: #0b0d14; overflow: hidden; }
+  canvas { display: block; width: 100vw; height: 100vh; image-rendering: auto; }
+  #bar { position: fixed; left: 10px; top: 10px; display: flex; flex-wrap: wrap; gap: 4px; max-width: 760px;
+         font: 600 11px/1 'Chakra Petch', ui-monospace, monospace; letter-spacing: .06em; text-transform: uppercase; }
+  #bar .grp { display: flex; gap: 2px; padding: 3px; background: rgba(10,12,20,.72); border: 1px solid rgba(255,255,255,.14); }
+  #bar .lbl { color: #8a90a6; padding: 5px 4px 0 3px; }
+  #bar button { all: unset; cursor: pointer; padding: 5px 7px; color: #cfd4e6; background: rgba(255,255,255,.06); }
+  #bar button:hover { background: rgba(255,255,255,.16); }
+  #bar button.on { background: #ffb23e; color: #1a1206; }
+  #stat { position: fixed; right: 10px; bottom: 8px; color: #8a90a6; font: 11px ui-monospace, monospace; text-align: right; white-space: pre; }
+  body.clean #bar, body.clean #stat { display: none; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="bar"></div>
+<div id="stat"></div>
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { SIDES, CLASSES, ARMORS, CLASS_ORDER, ARMOR_ORDER, unitId } from '/shared/data.js';
+
+const Q = new URLSearchParams(location.search);
+const P = (k, d) => (Q.has(k) ? Q.get(k) : d);
+if (P('ui', '1') === '0') document.body.classList.add('clean');
+
+// ------------------------------------------------------------------ renderer, scene, lights, post
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.0;
+
+const scene = new THREE.Scene();
+const FLOORS = {
+  slate: { sky: ['#2a3350', '#141829', '#0a0c16'], fog: '#161a2c', base: '#59607a', alt: '#4d546c', line: '#3a4058', hemi: [0xcfdcff, 0x3b3550] },
+  sand:  { sky: ['#ffb36b', '#ff7a59', '#3b1d4a'], fog: '#e8a36b', base: '#d9a05b', alt: '#c98f4c', line: '#a8733a', hemi: [0xffe2bd, 0x6b4a3a] },
+  dark:  { sky: ['#0b0f1f', '#1b1033', '#2a1030'], fog: '#150f22', base: '#262b3c', alt: '#1f2332', line: '#151826', hemi: [0x9fb0e0, 0x2a1f33] },
+  ice:   { sky: ['#04122b', '#0e3a5c', '#3d8fa8'], fog: '#143350', base: '#b9d7ea', alt: '#a4c6dc', line: '#7fa6c2', hemi: [0xd8f0ff, 0x35506b] },
+};
+const FLOOR = FLOORS[P('floor', 'slate')] || FLOORS.slate;
+
+function skyTexture(stops) {
+  const c = document.createElement('canvas'); c.width = 8; c.height = 256;
+  const g = c.getContext('2d'); const grd = g.createLinearGradient(0, 0, 0, 256);
+  grd.addColorStop(0, stops[0]); grd.addColorStop(0.55, stops[1]); grd.addColorStop(1, stops[2]);
+  g.fillStyle = grd; g.fillRect(0, 0, 8, 256);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+scene.background = skyTexture(FLOOR.sky);
+scene.fog = new THREE.Fog(FLOOR.fog, 45, 110);
+if (P('env', '1') !== '0') {
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+  scene.environmentIntensity = 0.3;
+}
+const hemi = new THREE.HemisphereLight(FLOOR.hemi[0], FLOOR.hemi[1], 0.8);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xfff0dc, 2.0);
+sun.position.set(7, 14, 9);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { near: 1, far: 50, left: -20, right: 20, top: 16, bottom: -16 });
+sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.02; sun.shadow.radius = 3;
+scene.add(sun);
+const rim = new THREE.DirectionalLight(0x8fb4ff, 0.9);
+rim.position.set(-8, 7, -10);
+scene.add(rim);
+
+// neutral voxel floor: one slab with a crisp procedural pixel texture (8 texels per world unit)
+function hash(x, y, s = 0) { let h = (x * 374761393 + y * 668265263 + s * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function buildFloor() {
+  const W = 34, D = 26, TPU = 8;
+  const c = document.createElement('canvas'); c.width = W * TPU; c.height = D * TPU;
+  const g = c.getContext('2d');
+  const base = new THREE.Color(FLOOR.base), alt = new THREE.Color(FLOOR.alt), line = new THREE.Color(FLOOR.line), tmp = new THREE.Color();
+  for (let py = 0; py < c.height; py++) for (let px = 0; px < c.width; px++) {
+    // cells are 2 units = 16 texels; the grid is centred so world (0,0) is a cell centre
+    const cx = Math.floor((px + 8) / 16), cy = Math.floor((py + 8) / 16);
+    const lx = (px + 8) % 16, ly = (py + 8) % 16;
+    const edge = lx === 0 || ly === 0 || lx === 15 || ly === 15;
+    const inner = (lx === 2 || lx === 13) && ly >= 2 && ly <= 13 || (ly === 2 || ly === 13) && lx >= 2 && lx <= 13;
+    tmp.copy((cx + cy) & 1 ? base : alt);
+    const n = hash(px, py) - 0.5, cn = hash(cx, cy, 7) - 0.5;
+    tmp.offsetHSL(0, 0, n * 0.035 + cn * 0.04);
+    if (inner) tmp.offsetHSL(0, 0, 0.02);
+    if (edge) tmp.lerp(line, 0.75);
+    if (hash(px >> 1, py >> 1, 3) > 0.985) tmp.lerp(line, 0.5);          // pits
+    if (hash(cx, cy, 11) > 0.8 && Math.abs(lx - ly + Math.floor(cn * 12)) === 0 && lx > 3 && lx < 12) tmp.lerp(line, 0.6); // crack
+    g.fillStyle = '#' + tmp.getHexString(); g.fillRect(px, py, 1, 1);
+  }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.NearestFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 8;
+  const top = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 });
+  const sideM = new THREE.MeshStandardMaterial({ color: new THREE.Color(FLOOR.line).multiplyScalar(0.8), roughness: 1 });
+  const slab = new THREE.Mesh(new THREE.BoxGeometry(W, 1.5, D), [sideM, sideM, top, sideM, sideM, sideM]);
+  slab.position.y = -0.75; slab.receiveShadow = true;
+  const grp = new THREE.Group(); grp.add(slab);
+  // layered underside so it reads as a floating diorama block
+  for (let i = 1; i <= 3; i++) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(W - i * 2.5, 1, D - i * 2.5), sideM);
+    m.position.y = -1.5 - i + 0.5; grp.add(m);
+  }
+  scene.add(grp);
+  return grp;
+}
+const floor = buildFloor();
+const stands = new THREE.Group(); scene.add(stands);
+function addStand(x, y, z, w, d) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, y, d), new THREE.MeshStandardMaterial({ color: FLOOR.alt, roughness: 0.95 }));
+  m.position.set(x, y / 2, z); m.receiveShadow = true; m.castShadow = true; stands.add(m);
+}
+
+const camera = new THREE.PerspectiveCamera(36, innerWidth / innerHeight, 0.1, 300);
+const camTarget = new THREE.Vector3(0, 1, 0);
+const CAMS = {
+  broadcast: [0, 17.2, 18.2, 0, 0.6, 0, 38],        // about 25 units from the centre, like the game camera
+  lineup: [0, 3.2, 17, 0, 1.15, 0, 30],
+  grid: [0, 9.5, 23, 0, 3.0, -3.2, 30],
+  hero: [2.1, 1.75, 4.6, 0, 1.05, 0, 30],
+  front: [0, 1.3, 5.2, 0, 1.05, 0, 30],
+  back: [-1.8, 1.9, -4.6, 0, 1.05, 0, 30],
+  duel: [0, 6.2, 12.5, 0, 0.9, 0, 34],
+  top: [0, 26, 0.01, 0, 0, 0, 38],
+};
+function setCamera(name) {
+  let c = CAMS[name];
+  if (!c && typeof name === 'string' && name.includes(',')) c = name.split(',').map(Number);
+  if (!c) c = CAMS.broadcast;
+  camera.position.set(c[0], c[1], c[2]); camTarget.set(c[3] ?? 0, c[4] ?? 1, c[5] ?? 0);
+  if (c[6]) camera.fov = c[6];
+  camera.updateProjectionMatrix(); camera.lookAt(camTarget);
+}
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(renderer.getPixelRatio());
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), Number(P('bloom', 0.3)), 0.5, 1.15);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight, false); composer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+
+// ------------------------------------------------------------------ modules under test (each may be missing while being built)
+let createUnit = null, createFx = null, unitsMod = null;
+try { unitsMod = await import('/src/units/units.js'); createUnit = unitsMod.createUnit; } catch (e) { console.error('units.js failed to load: ' + (e && e.stack || e)); }
+try { ({ createFx } = await import('/src/fx/fx.js')); } catch (e) { console.warn('fx.js not loaded: ' + (e && e.message || e)); }
+
+const fx = createFx ? createFx(scene) : null;
+/** @type {any[]} */
+const units = [];
+const byId = {};
+function spawn(side, cls, armor, x, z, y = 0, yaw = null, idOverride = null) {
+  if (!createUnit) return null;
+  const id = idOverride || unitId(side, cls);
+  const u = createUnit({ id, side, cls, armor, name: CLASSES[cls].callsign[side] });
+  scene.add(u.object3D);
+  const pos = new THREE.Vector3(x, y, z);
+  u.place(pos, yaw == null ? new THREE.Vector3(0, y, z) : new THREE.Vector3(x + Math.sin(yaw), y, z + Math.cos(yaw)));
+  const a = ARMORS[armor];
+  const maxHp = Math.round(CLASSES[cls].hp * (1 + (a.hpBonus || 0)));
+  u.__st = { hp: maxHp, maxHp, shield: a.shield || 0, maxShield: a.shield || 0, cooldown: 0, buffs: { guard: false, bulwark: false, overcharge: 0 }, alive: true };
+  u.setStatus(u.__st);
+  u.__look = { side, cls, armor };
+  units.push(u); byId[u.id] = u;
+  return u;
+}
+function clearUnits() { for (const u of units) { u.dispose(); } units.length = 0; for (const k in byId) delete byId[k]; stands.clear(); }
+
+const view = P('view', P('demo') ? 'duel' : (P('armor') === 'all' ? 'grid' : 'lineup'));
+const armorSol = P('armor', 'bastion') === 'all' ? 'bastion' : P('asol', P('armor', 'bastion'));
+const armorUmb = P('armor', 'aegis') === 'all' ? 'aegis' : P('aumb', P('armor', 'aegis'));
+const cheat = Number(P('turn', 0.95));   // how far the line-up is turned toward the camera (radians)
+
+function buildLineup() {
+  setCamera(P('cam', 'lineup'));
+  CLASS_ORDER.forEach((cls, i) => {
+    spawn('sol', cls, armorSol, -1.5 - i * 1.75, (i % 2) * 0.5, 0, Math.PI / 2 - cheat);
+    spawn('umb', cls, armorUmb, 1.5 + i * 1.75, (i % 2) * 0.5, 0, -Math.PI / 2 + cheat);
+  });
+}
+function buildGrid() {
+  setCamera(P('cam', 'grid'));
+  ARMOR_ORDER.forEach((armor, r) => {
+    const y = r * 1.5, z = 3.4 - r * 2.3;
+    if (r > 0) addStand(0, y, z - 4.4, 19, 11);
+    ['sol', 'umb'].forEach((side, s) => CLASS_ORDER.forEach((cls, i) => {
+      const x = (s ? 1 : -1) * (1.2 + (s ? i : 3 - i) * 2.15);
+      spawn(side, cls, armor, x, z, y, s ? -0.28 : 0.28, `${SIDES[side].prefix}${i + 1}${armor[0]}`);
+    }));
+  });
+}
+function buildSingle() {
+  setCamera(P('cam', 'hero'));
+  const side = P('side', 'sol'), cls = P('cls', 'vanguard'), armor = P('armor', 'bastion');
+  spawn(side, cls, armor === 'all' ? 'bastion' : armor, 0, 0, 0, Number(P('yaw', 0.45)));
+}
+function buildPair() {      // two units of one class, one per side, close up
+  setCamera(P('cam', '0,1.9,6.4,0,1.05,0,30'));
+  const cls = P('cls', 'vanguard');
+  spawn('sol', cls, armorSol, -1.25, 0, 0, 0.5);
+  spawn('umb', cls, armorUmb, 1.25, 0, 0, -0.5);
+}
+function buildArmorRow() {  // one side+class in all four armors
+  setCamera(P('cam', '0,2.4,14,0,1.2,0,30'));
+  const side = P('side', 'sol'), cls = P('cls', 'vanguard');
+  ARMOR_ORDER.forEach((armor, i) => spawn(side, cls, armor, (i - 1.5) * 2.2, 0, 0, 0.35, `${SIDES[side].prefix}${i + 1}`));
+}
+
+let duel = null;
+const dev = {
+  THREE, scene, camera, renderer, composer, bloom, sun, units, byId, fx, spawn, clearUnits, setCamera, camTarget,
+  timeScale: Number(P('speed', 1)), paused: false, t: 0, info: () => renderer.info.render,
+};
+window.dev = dev; window.units = units; window.fx = fx; window.byId = byId; window.THREE = THREE;
+
+if (view === 'grid') buildGrid();
+else if (view === 'single') buildSingle();
+else if (view === 'pair') buildPair();
+else if (view === 'armors') buildArmorRow();
+else if (view === 'fx') {
+  setCamera(P('cam', 'duel'));
+  try { const m = await import('/src/fx/demo.js'); await m.runFxDemo({ THREE, scene, camera, fx, params: Q, setCamera, dev }); }
+  catch (e) { console.error('fx demo failed: ' + (e && e.stack || e)); }
+} else if (view === 'duel') {
+  try { const m = await import('/src/units/demo.js'); duel = m.runDuel({ THREE, scene, camera, fx, params: Q, setCamera, dev, spawn, clearUnits }); }
+  catch (e) { console.error('duel demo failed: ' + (e && e.stack || e)); }
+} else buildLineup();
+
+if (P('plates', '1') === '0') for (const u of units) u.setNameplateVisible && u.setNameplateVisible(false);
+if (P('active')) for (const u of units) u.setActive(true);
+
+// loop an animation on every unit: anim=<name>, repeats every `loop` ms
+const ANIM = P('anim');
+function playAnim(u, name) {
+  if (!u || !name) return;
+  const fwd = new THREE.Vector3(0, 0, 3).applyQuaternion(u.object3D.quaternion).add(u.object3D.position);
+  if (u.play) return u.play(name, fwd);
+}
+dev.playAnim = (name) => units.forEach((u) => playAnim(u, name));
+let animTimer = 0;
+const LOOP = Number(P('loop', 1600)) / 1000;
+
+// ------------------------------------------------------------------ toolbar
+const bar = document.getElementById('bar');
+function group(label, items, cur, fn) {
+  const g = document.createElement('div'); g.className = 'grp';
+  const l = document.createElement('span'); l.className = 'lbl'; l.textContent = label; g.append(l);
+  for (const it of items) { const b = document.createElement('button'); b.textContent = it; b.dataset.k = it; if (it === cur) b.className = 'on'; b.onclick = () => fn(it); g.append(b); }
+  bar.append(g);
+}
+const go = (patch) => { const q = new URLSearchParams(location.search); for (const k in patch) { if (patch[k] == null) q.delete(k); else q.set(k, patch[k]); } location.search = q.toString(); };
+group('view', ['lineup', 'grid', 'single', 'pair', 'armors', 'duel', 'fx'], view, (v) => go({ view: v, demo: v === 'duel' ? 'duel' : null, armor: v === 'grid' ? 'all' : (P('armor') === 'all' ? null : P('armor')), cam: null }));
+group('armor', [...ARMOR_ORDER, 'all'], P('armor', ''), (v) => go({ armor: v, view: v === 'all' ? 'grid' : (view === 'grid' ? 'lineup' : view), asol: null, aumb: null, cam: null }));
+group('side', ['sol', 'umb'], P('side', 'sol'), (v) => go({ side: v }));
+group('class', CLASS_ORDER, P('cls', 'vanguard'), (v) => go({ cls: v }));
+group('cam', ['broadcast', 'lineup', 'hero', 'front', 'back', 'duel', 'top'], P('cam', ''), (v) => go({ cam: v }));
+group('floor', Object.keys(FLOORS), P('floor', 'slate'), (v) => go({ floor: v }));
+group('anim', ['idle', 'walk', 'melee', 'ranged', 'ability', 'hurt', 'guard', 'shove', 'victory', 'die'], ANIM || '', (v) => go({ anim: v === 'idle' ? null : v }));
+
+// simple orbit with the mouse (drag) and wheel zoom
+let drag = null;
+canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; });
+addEventListener('pointerup', () => { drag = null; });
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const off = camera.position.clone().sub(camTarget), s = new THREE.Spherical().setFromVector3(off);
+  s.theta -= (e.clientX - drag.x) * 0.006; s.phi = THREE.MathUtils.clamp(s.phi - (e.clientY - drag.y) * 0.005, 0.15, 1.55);
+  camera.position.copy(camTarget).add(off.setFromSpherical(s)); camera.lookAt(camTarget); drag = { x: e.clientX, y: e.clientY };
+});
+canvas.addEventListener('wheel', (e) => { const off = camera.position.clone().sub(camTarget); off.multiplyScalar(1 + Math.sign(e.deltaY) * 0.08); camera.position.copy(camTarget).add(off); e.preventDefault(); }, { passive: false });
+
+// ------------------------------------------------------------------ loop
+const clock = new THREE.Clock();
+const stat = document.getElementById('stat');
+const SPIN = Number(P('spin', 0));
+let frames = 0, fpsT = 0, fps = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const raw = Math.min(clock.getDelta(), 0.1);
+  const dt = dev.paused ? 0 : raw * dev.timeScale;
+  dev.t += dt;
+  if (ANIM && !dev.paused) {
+    animTimer -= dt;
+    if (animTimer <= 0) { animTimer = LOOP; units.forEach((u) => playAnim(u, ANIM)); }
+  }
+  if (SPIN) for (const u of units) u.object3D.rotation.y += dt * SPIN;
+  if (duel && duel.update) duel.update(dt, dev.t);
+  for (const u of units) u.update(dt, dev.t);
+  if (fx) fx.update(dt, dev.t);
+  if (dev.onFrame) dev.onFrame(dt, dev.t);
+  composer.render();
+  frames++; fpsT += raw;
+  if (fpsT > 0.5) {
+    fps = Math.round(frames / fpsT); frames = 0; fpsT = 0;
+    const r = renderer.info.render;
+    stat.textContent = `${fps} fps   ${r.calls} calls   ${(r.triangles / 1000).toFixed(1)}k tris   ${units.length} units`;
+  }
+}
+renderer.info.autoReset = false;
+const _render = composer.render.bind(composer);
+composer.render = (...a) => { renderer.info.reset(); _render(...a); };
+frame();
+window.ready = true;
+</script>
+</body>
+</html>
