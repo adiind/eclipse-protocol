@@ -8,10 +8,11 @@
 //   POST /api/tts              { text }    -> audio/wav (announcer voice for the briefing, cached on disk)
 //   everything else                        static files (tools/static.mjs)
 //
-// Binds 127.0.0.1 only. The API key is read by the Anthropic SDK from the environment; this file never
-// touches, logs or returns it.
+// Listens on loopback by default. Hosted mode requires an HTTPS origin and a password.
+// Provider keys stay in the server environment.
 
 import http from 'node:http';
+import { createHash, timingSafeEqual } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { serveStatic } from '../tools/static.mjs';
 import { MODELS, DEFAULT_CONFIG } from '../shared/data.js';
@@ -20,7 +21,7 @@ import { normalizeConfig, hasApiKey, ConfigError } from './config.js';
 import { MatchRunner, loadEngine } from './match.js';
 import { speak, hasVoiceKey, VOICE } from './tts.js';
 
-const HOST = '127.0.0.1';
+const LOCAL_HOST = '127.0.0.1';
 const KEEP_FINISHED_MS = 10 * 60_000;     // a finished match stays replayable this long
 const MAX_LIVE_MATCHES = 6;
 const MAX_BODY = 64 * 1024;
@@ -59,6 +60,20 @@ function readJson(req) {
  * @param {()=>boolean} [opts.hasKey]
  */
 export function createServer(opts = {}) {
+  const { publicOrigin, publicPassword } = opts;
+  let publicUrl;
+  let passwordDigest;
+  const digest = (value) => createHash('sha256').update(value).digest();
+  if (publicOrigin !== undefined) {
+    publicUrl = URL.parse(publicOrigin);
+    if (publicUrl?.protocol !== 'https:' || publicUrl.origin !== publicOrigin) {
+      throw new Error('PUBLIC_ORIGIN must be a canonical HTTPS origin with no trailing slash.');
+    }
+    if (!publicPassword?.trim()) {
+      throw new Error('GAME_PASSWORD is required when PUBLIC_ORIGIN is configured.');
+    }
+    passwordDigest = digest('Basic ' + Buffer.from('eclipse:' + publicPassword).toString('base64'));
+  }
   const matches = new Map();
   const hasKey = opts.hasKey || (() => hasApiKey());
   let enginePromise = opts.engine ? Promise.resolve(opts.engine) : null;
@@ -80,23 +95,31 @@ export function createServer(opts = {}) {
   }, 5_000);
   orphanCheck.unref();
 
-  /** Requests must come from this machine's own page: blocks other websites from starting paid matches. */
+  /** Block other websites from starting paid matches. */
   function sameOrigin(req) {
     const host = String(req.headers.host || '');
-    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return false;
     const origin = req.headers.origin;
+    if (publicUrl) return host === publicUrl.host && (!origin || origin === publicUrl.origin);
+    if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(host)) return false;
     if (!origin) return true;
     try { return new URL(origin).host === host; } catch { return false; }
   }
 
   async function handle(req, res) {
+    if (publicUrl) {
+      if (req.headers.host !== publicUrl.host) return json(res, 403, { error: 'Unexpected host.' });
+      if (!timingSafeEqual(passwordDigest, digest(req.headers.authorization || ''))) {
+        res.setHeader('WWW-Authenticate', 'Basic realm="Eclipse Protocol", charset="UTF-8"');
+        return json(res, 401, { error: 'Sign in to play Eclipse Protocol.' });
+      }
+    }
     const url = new URL(req.url, 'http://x');
     const path = url.pathname;
     if (!path.startsWith('/api/')) {
       if (serveStatic(req, res)) return;
       return json(res, 404, { error: `Nothing at ${path}.` });
     }
-    if (!sameOrigin(req)) return json(res, 403, { error: 'This API only answers requests from its own page on this machine.' });
+    if (!sameOrigin(req)) return json(res, 403, { error: 'This API only answers requests from its own page.' });
 
     if (req.method === 'GET' && path === '/api/meta') {
       const key = hasKey();
@@ -189,13 +212,18 @@ export function createServer(opts = {}) {
 // ---------------------------------------------------------------------------------- npm start
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const port = Number(process.env.PORT) || 4599;
-  const { server } = createServer();
+  const publicOrigin = process.env.PUBLIC_ORIGIN;
+  const host = process.env.BIND_HOST || LOCAL_HOST;
+  if (host !== LOCAL_HOST && !publicOrigin) {
+    throw new Error('PUBLIC_ORIGIN is required when BIND_HOST is set to a non-loopback address.');
+  }
+  const { server } = createServer({ publicOrigin, publicPassword: process.env.GAME_PASSWORD });
   server.on('error', (err) => {
     console.error(err.code === 'EADDRINUSE' ? `Port ${port} is already in use. Is the server running already?` : err.message);
     process.exit(1);
   });
-  server.listen(port, HOST, () => {
-    console.log(`Eclipse Protocol server: http://${HOST}:${port}/  (API key: ${hasApiKey() ? 'found, Claude models available' : 'missing, bots only'})`);
+  server.listen(port, host, () => {
+    console.log(`Eclipse Protocol server: http://${host}:${port}/  (API key: ${hasApiKey() ? 'found, Claude models available' : 'missing, bots only'})`);
     // Fail early and readably if the engine is not there yet; bots and models both need it.
     loadEngine().then(() => console.log('Engine loaded.'), (err) => console.error(`Engine NOT loaded (${String(err?.message || err).slice(0, 160)}). POST /api/match will answer 503 until it is.`));
   });
