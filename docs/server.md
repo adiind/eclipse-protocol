@@ -1,10 +1,10 @@
 # Server (COMMANDER owner)
 
 ## Run
-- `npm start` -> http://127.0.0.1:4599/ (127.0.0.1 only, `PORT` overrides). Loads `~/.config/secrets/anthropic.env` if present; no key = bots only.
-- Watch a match in the terminal: `set -a; . ~/.config/secrets/anthropic.env; set +a; node server/cli.js --sol claude-haiku-5-5 --umb bot-drill --rounds 6 [--verbose]`
+- `npm start` -> http://127.0.0.1:4599/ (127.0.0.1 only, `PORT` overrides). Loads `.env` if present (see `.env.example`); no key = bots only.
+- Watch a match in the terminal: `node --env-file-if-exists=.env server/cli.js --sol claude-haiku-5-5 --umb bot-drill --rounds 6 [--verbose]`
   (also `--sol-effort/--umb-effort`, `--sol-armor/--umb-armor`, `--arena`, `--clock`, `--deadline`, `--fog`, `--no-memory`, `--no-comms`; `--verbose` prints the system prompt and every briefing).
-- Tests: `node --test "server/*.test.js"` (15 tests; no network, no key needed). Note: `node --test server/` runs nothing on Node 24, use the glob.
+- Tests: `node --test "server/*.test.js"` (57 tests; no network, no key needed). Note: `node --test server/` runs nothing on Node 24, use the glob.
 
 ## Files
 `config.js` validate/clamp config (400 with readable text) | `tools.js` the 5-8 tools + `parse()` tool_use -> Order | `brief.js` system prompt + per-round message | `commander.js` one stateless streaming call per decision (or bot) | `match.js` MatchRunner (clocks, acks, log) | `index.js` HTTP+SSE | `cli.js`.
@@ -41,7 +41,6 @@ Prompt prefix (tools + system) ~5.9k tokens, per-round message ~1.4-1.6k. Cache 
 Warm-cache rounds are much cheaper than the first; the cache lives 5 minutes, so a match with slow rounds can pay the write again.
 
 ## Known limits
-- The real engine (`server/engine/*`) was not on disk when this was written: all runs above used the stand-in. Re-run `node server/cli.js ... --rounds 5` against the real engine and read the rejected-order count.
 - Models rarely use `remember` unless nudged; the prompt nudges them, Haiku does use it now.
 - Metronome: a slow answer is applied to the round in which it lands (stale); one call per side in flight at a time; a call older than max(120 s, 3 beats) is abandoned.
 - If a stream breaks mid-answer, orders already complete and valid are kept; cut-off tool inputs are dropped.

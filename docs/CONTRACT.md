@@ -273,7 +273,7 @@ The match runner (not the engine) may insert `{ t:'say', side, text }` at the st
 
 `npm start` -> `node server/index.js`, binds 127.0.0.1 only, port `process.env.PORT || 4599`, serves static
 files with `serveStatic` from tools/static.mjs. The API key comes from `process.env.ANTHROPIC_API_KEY`
-(npm start loads `~/.config/secrets/anthropic.env`). No key -> API models are reported unavailable, bots still work.
+(npm start loads `.env` if present). No key -> API models are reported unavailable, bots still work.
 
 ```
 GET  /api/meta                 -> { hasKey: bool, models: MODELS + {available}, defaults: DEFAULT_CONFIG, tools: [{name, summary}] }
